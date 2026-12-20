@@ -30,8 +30,8 @@ impl Framebuffer {
     }
 
     pub fn draw_rect(&mut self, start_x: u64, start_y: u64, width: u64, height: u64, color: u32) {
-        for y in start_y..height {
-            for x in start_x..width {
+        for y in start_y..start_y + height {
+            for x in start_x..start_x + width {
                 self.put_pixel(x, y, color);
             }
         }

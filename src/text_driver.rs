@@ -77,7 +77,7 @@ impl TextDriver {
     }
 
     pub fn new_line(&mut self) {
-        let h = VGA_FONT.char_size[1];
+        let h = self.framebuffer.height as usize / self.cell_h();
         let rows = self.framebuffer.height as usize / h;
 
         self.col = 0;
@@ -95,12 +95,17 @@ impl TextDriver {
     }
 
     pub fn scroll(&mut self) {
-        self.framebuffer.scroll_up(VGA_FONT.char_size[1], self.bg);
+        self.framebuffer.scroll_up(self.cell_h(), self.bg);
+    }
+
+    fn cell_h(&self) -> usize {
+        VGA_FONT.char_size[1]
     }
 
     pub fn draw_char(&mut self, c: char, cell_col: usize, cell_row: usize) {
         let w = VGA_FONT.char_size[0];
         let h = VGA_FONT.char_size[1];
+        let cell_h = self.cell_h();
 
         let mut code: usize = c as usize;
         if code >= 128 {
@@ -110,14 +115,15 @@ impl TextDriver {
 
         let start_offset: usize = code * h; // 8 bytes
         let x = (cell_col * w) as u64;
-        let y = (cell_row * h) as u64;
-        for row in 0..h {
+        let y = (cell_row * cell_h) as u64;
+        for dy in 0..cell_h {
+            let row = dy * h / cell_h;
             let byte = VGA_FONT.font_data[start_offset + row];
             for col in 0..w {
                 let on = byte & (0x80 >> col) != 0;
                 let color = if on { self.fg } else { self.bg };
                 self.framebuffer
-                    .put_pixel(x + col as u64, y + row as u64, color)
+                    .put_pixel(x + col as u64, y + dy as u64, color)
             }
         }
     }
@@ -153,6 +159,7 @@ impl TextDriver {
 
     pub fn set_bg(&mut self, bg: u32) {
         self.bg = bg;
+        self.clear();
     }
     pub fn set_fg(&mut self, fg: u32) {
         self.fg = fg;

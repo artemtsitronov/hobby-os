@@ -4,14 +4,17 @@
 mod colors;
 mod font;
 mod framebuffer;
+mod serial;
 mod text_driver;
 
+use colors::Colors;
 use core::{arch::asm, panic::PanicInfo};
 use framebuffer::Framebuffer;
 use limine::{
     BaseRevision,
     request::{FramebufferRequest, RequestsEndMarker, RequestsStartMarker},
 };
+use serial::init as serial_init;
 use text_driver::{init as text_driver_init, set_bg, set_fg};
 
 // - SO, limine searches for these statics,
@@ -38,9 +41,12 @@ static _END: RequestsEndMarker = RequestsEndMarker::new();
 // -- //
 
 #[panic_handler]
-fn panic(_info: &PanicInfo) -> ! {
-    // -> ! {}  means no return type
-    loop {}
+fn panic(info: &PanicInfo) -> ! {
+    // -> ! {}  means no return type. Didnt know that, hehe.
+    serial_println!("POOR KERNEL! HE PANICKED: {}", info);
+    loop {
+        unsafe { asm!("hlt") }
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -55,8 +61,14 @@ pub extern "C" fn kmain() {
             let height: u64 = framebuffer.height();
             let framebuffer: Framebuffer = Framebuffer::new(addr, pitch, width, height);
 
+            // -- serial
+            serial_init();
+            serial_println!("HobbyOS [INFO]: kmain reached");
+            serial_println!("HobbyOS [TEST]: number test: {}, hex_test: {:#x}", 42, 255);
+
             // -- text driver
             text_driver_init(framebuffer);
+            set_bg(Colors::BLACK);
 
             println!(r" _    _       _     _            ____   _____ ");
             println!(r"| |  | |     | |   | |          / __ \ / ____|");
@@ -65,7 +77,7 @@ pub extern "C" fn kmain() {
             println!(r"| |  | | (_) | |_) | |_) | |_| | |__| |____) |");
             println!(r"|_|  |_|\___/|_.__/|_.__/ \__, |\____/|_____/ ");
             println!(r"                           __/ |              ");
-            println!(r"                          |___/               ");
+            println!(r"Artem Tsitronov           |___/               ");
         }
     } else {
         panic!("FRAMEBUFFER ISN'T ALIVE! HE ISN'T BREATHING!");
