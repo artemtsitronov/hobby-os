@@ -31,10 +31,12 @@ static mut DF_STACK: [u8; STACK_SIZE] = [0; STACK_SIZE];
 static mut TSS: Tss = Tss::new(0);
 static mut GDT: [u64; 5] = [0; 5];
 
-unsafe fn init_tss() {
+fn init_tss() {
     let stack_top = addr_of!(DF_STACK) as u64 + STACK_SIZE as u64;
 
-    TSS = Tss::new(stack_top);
+    unsafe {
+        TSS = Tss::new(stack_top);
+    }
 }
 
 fn tss_descriptor(base: u64, limit: u64) -> [u64; 2] {

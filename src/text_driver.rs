@@ -18,6 +18,14 @@ pub fn set_bg(bg: u32) {
     }
 }
 
+pub fn get_bg() -> Option<u32> {
+    if let Some(text_driver) = WRITER.lock().as_mut() {
+        Some(text_driver.bg)
+    } else {
+        None
+    }
+}
+
 pub fn set_fg(fg: u32) {
     if let Some(text_driver) = WRITER.lock().as_mut() {
         text_driver.set_fg(fg);

@@ -1,23 +1,26 @@
 #![no_std]
 #![no_main]
 
-mod colors;
-mod font;
-mod framebuffer;
-mod gdt;
-mod serial;
-mod text_driver;
-
-use colors::Colors;
 use core::{arch::asm, panic::PanicInfo};
-use framebuffer::Framebuffer;
-use gdt::init as gdt_init;
 use limine::{
     BaseRevision,
     request::{FramebufferRequest, RequestsEndMarker, RequestsStartMarker},
 };
+
+mod colors;
+mod font;
+mod framebuffer;
+mod gdt;
+mod idt;
+mod serial;
+mod text_driver;
+
+use colors::Colors;
+use framebuffer::Framebuffer;
+use gdt::init as gdt_init;
+use idt::init as idt_init;
 use serial::init as serial_init;
-use text_driver::{init as text_driver_init, set_bg, set_fg};
+use text_driver::{get_bg, init as text_driver_init, set_bg, set_fg};
 
 // - SO, limine searches for these statics,
 // and they all have #[used] so that the compiler doesn't
@@ -51,10 +54,21 @@ fn panic(info: &PanicInfo) -> ! {
     }
 }
 
+// -- //
+
+fn pretty_print(text: &str, color: u32) {
+    let prev_color = get_bg();
+    set_bg(color);
+    println!("{}", text);
+    if let Some(prev_color) = prev_color {
+        set_bg(prev_color);
+    } else {
+        set_bg(Colors::BLACK)
+    }
+}
+
 fn print_test(n: u64) {
-    set_bg(Colors::DARK_GRAY);
-    println!("  PRINT TEST  ");
-    set_bg(Colors::BLACK);
+    pretty_print("  PRINT TEST  ", Colors::DARK_GRAY);
     println!("  [TEST]: Decimal - {}", n);
     println!("  [TEST]: Hex     - {:x}", n);
     println!("  [TEST]: Hex     - {:X}", n);
@@ -100,9 +114,19 @@ pub extern "C" fn kmain() {
             print_test(255);
             println!("\n");
 
+            // -- gdt
             gdt_init();
             serial_println!("[INFO] GDT loaded");
-            println!("GDT loaded")
+            pretty_print("  GDT LOADED  ", Colors::DARK_GRAY);
+            println!("\n");
+
+            // -- idt
+            idt_init();
+            serial_println!("[INFO] IDT loaded");
+            pretty_print("  IDT LOADED  ", Colors::DARK_GRAY);
+
+            println!("Forcing now an exception: division by zero");
+            unsafe { asm!("xor edx, edx", "mov eax, 1", "xor ecx, ecx", "div ecx") }
         }
     } else {
         panic!("FRAMEBUFFER ISN'T ALIVE! HE ISN'T BREATHING!");

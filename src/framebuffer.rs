@@ -1,7 +1,5 @@
 use core::ptr::copy;
 
-use crate::serial_println;
-
 pub struct Framebuffer {
     pub addr: *mut u8,
     pub pitch: u64,

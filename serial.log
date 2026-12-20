@@ -3,3 +3,5 @@ BdsDxe: starting Boot0002 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 [001;001H[001;001H[INFO]: kmain reached
 [TEST]: number test: 42, hex_test: 0xff
 [INFO] GDT loaded
+[INFO] IDT loaded
+EXCEPTION caught
