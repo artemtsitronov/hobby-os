@@ -43,10 +43,21 @@ static _END: RequestsEndMarker = RequestsEndMarker::new();
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     // -> ! {}  means no return type. Didnt know that, hehe.
-    serial_println!("POOR KERNEL! HE PANICKED: {}", info);
+    serial_println!("POOR KERNEL, HE PANICKED! {}", info);
     loop {
         unsafe { asm!("hlt") }
     }
+}
+
+fn print_test(n: u64) {
+    set_bg(Colors::DARK_GRAY);
+    println!("  PRINT TEST  ");
+    set_bg(Colors::BLACK);
+    println!("  [TEST]: Decimal - {}", n);
+    println!("  [TEST]: Hex     - {:x}", n);
+    println!("  [TEST]: Hex     - {:X}", n);
+    println!("  [TEST]: Hex     - {:#x}", n);
+    println!("  [TEST]: Binary  - {:08b}", n);
 }
 
 #[unsafe(no_mangle)]
@@ -70,6 +81,10 @@ pub extern "C" fn kmain() {
             text_driver_init(framebuffer);
             set_bg(Colors::BLACK);
 
+            set_fg(Colors::DARK_GRAY);
+            println!("{}x{} -> {} rows\n", width, height, height / 16);
+            set_fg(Colors::WHITE);
+
             println!(r" _    _       _     _            ____   _____ ");
             println!(r"| |  | |     | |   | |          / __ \ / ____|");
             println!(r"| |__| | ___ | |__ | |__  _   _| |  | | (___  ");
@@ -78,6 +93,9 @@ pub extern "C" fn kmain() {
             println!(r"|_|  |_|\___/|_.__/|_.__/ \__, |\____/|_____/ ");
             println!(r"                           __/ |              ");
             println!(r"Artem Tsitronov           |___/               ");
+
+            println!("\n");
+            print_test(255);
         }
     } else {
         panic!("FRAMEBUFFER ISN'T ALIVE! HE ISN'T BREATHING!");

@@ -1,6 +1,6 @@
-use crate::colors::Colors;
 use crate::font::VGA_FONT;
 use crate::framebuffer::Framebuffer;
+use crate::{colors::Colors, serial_println};
 use core::fmt::{Arguments, Write};
 use spin::Mutex;
 
@@ -77,8 +77,7 @@ impl TextDriver {
     }
 
     pub fn new_line(&mut self) {
-        let h = self.framebuffer.height as usize / self.cell_h();
-        let rows = self.framebuffer.height as usize / h;
+        let rows = self.framebuffer.height as usize / self.cell_h();
 
         self.col = 0;
         self.row += 1;
@@ -159,7 +158,6 @@ impl TextDriver {
 
     pub fn set_bg(&mut self, bg: u32) {
         self.bg = bg;
-        self.clear();
     }
     pub fn set_fg(&mut self, fg: u32) {
         self.fg = fg;
