@@ -1,11 +1,25 @@
 use core::arch::asm;
 use core::arch::global_asm;
 use core::ptr::addr_of;
+use core::sync::atomic::{AtomicU64, Ordering};
 
 use crate::colors::Colors;
 use crate::helpers::pretty_print;
+use crate::pic;
 use crate::text_driver::WRITER;
 use crate::{println, serial_println};
+
+static TICKS: AtomicU64 = AtomicU64::new(0);
+
+pub fn ticks() -> u64 {
+    TICKS.load(Ordering::Relaxed)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn timer_handler() {
+    TICKS.fetch_add(1, Ordering::Relaxed);
+    pic::send_eoi(0);
+}
 
 const NAMES: [&str; 32] = [
     "Divide Error",
@@ -91,6 +105,42 @@ isr_common:
     mov rdi, rsp
     cld
     call exception_handler
+
+.global irq0_stub
+irq0_stub:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    cld
+    call timer_handler
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    iretq
 
 .pushsection .rodata
 .global isr_stub_table
@@ -247,10 +297,14 @@ pub fn init() {
             let ist = if v == 8 { 1 } else { 0 }; // double fault uses the IST1 stack
             set_gate(v, isr_stub_table[v], ist);
         }
+        unsafe extern "C" {
+            fn irq0_stub();
+        }
         let idtr = Idtr {
             limit: (size_of::<[IdtEntry; 256]>() - 1) as u16,
             base: addr_of!(IDT) as u64,
         };
+        set_gate(32, irq0_stub as u64, 0);
         asm!("lidt [{}]", in(reg) &idtr);
     }
 }

@@ -1,5 +1,4 @@
 use crate::io::{inb, outb};
-use core::arch::asm;
 
 const PIC1_CMD: u16 = 0x20; // master
 const PIC1_DATA: u16 = 0x21;

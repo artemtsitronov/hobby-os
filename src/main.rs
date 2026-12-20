@@ -28,6 +28,8 @@ use pic::init as pic_init;
 use serial::init as serial_init;
 use text_driver::{get_bg, init as text_driver_init, set_bg, set_fg};
 
+use crate::{idt::ticks, pic::unmask};
+
 // - SO, limine searches for these statics,
 // and they all have #[used] so that the compiler doesn't
 // throw them away if unused.
@@ -93,7 +95,7 @@ pub extern "C" fn kmain() {
             set_bg(Colors::BLACK);
 
             set_fg(Colors::DARK_GRAY);
-            println!("{}x{} -> {} rows\n", width, height, height / 16);
+            println!("{}x{} -> {} rows", width, height, height / 16);
             set_fg(Colors::WHITE);
 
             println!(r" _    _       _     _            ____   _____ ");
@@ -107,34 +109,42 @@ pub extern "C" fn kmain() {
             println!("\n");
 
             print_test(255);
-            println!("\n");
+            println!();
 
             // -- gdt
             gdt_init();
             serial_println!("[INFO] GDT loaded");
             pretty_print("  GDT LOADED  ", Colors::DARK_GRAY);
-            println!("\n");
+            println!();
 
             // -- idt
             idt_init();
             serial_println!("[INFO] IDT loaded");
             pretty_print("  IDT LOADED  ", Colors::DARK_GRAY);
-            pretty_print("  IDT TEST    ", Colors::DARK_GRAY);
+            println!();
 
             // println!("Forcing now an exception: division by zero");
             // unsafe { asm!("xor edx, edx", "mov eax, 1", "xor ecx, ecx", "div ecx") }
 
+            // -- pic
             pic_init();
             serial_println!("[INFO] PIC loaded");
             pretty_print("  PIC LOADED  ", Colors::DARK_GRAY);
+
+            unmask(0);
+            unsafe { asm!("sti") }
         }
     } else {
         panic!("FRAMEBUFFER ISN'T ALIVE! HE ISN'T BREATHING!");
     }
 
+    let mut last = 0;
     loop {
-        unsafe {
-            asm!("hlt");
+        let t = ticks();
+        if t != last {
+            last = t;
+            println!("ticks: {}", t);
         }
+        unsafe { asm!("hlt") }
     }
 }
