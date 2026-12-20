@@ -4,12 +4,14 @@
 mod colors;
 mod font;
 mod framebuffer;
+mod gdt;
 mod serial;
 mod text_driver;
 
 use colors::Colors;
 use core::{arch::asm, panic::PanicInfo};
 use framebuffer::Framebuffer;
+use gdt::init as gdt_init;
 use limine::{
     BaseRevision,
     request::{FramebufferRequest, RequestsEndMarker, RequestsStartMarker},
@@ -74,8 +76,8 @@ pub extern "C" fn kmain() {
 
             // -- serial
             serial_init();
-            serial_println!("HobbyOS [INFO]: kmain reached");
-            serial_println!("HobbyOS [TEST]: number test: {}, hex_test: {:#x}", 42, 255);
+            serial_println!("[INFO]: kmain reached");
+            serial_println!("[TEST]: number test: {}, hex_test: {:#x}", 42, 255);
 
             // -- text driver
             text_driver_init(framebuffer);
@@ -93,9 +95,14 @@ pub extern "C" fn kmain() {
             println!(r"|_|  |_|\___/|_.__/|_.__/ \__, |\____/|_____/ ");
             println!(r"                           __/ |              ");
             println!(r"Artem Tsitronov           |___/               ");
-
             println!("\n");
+
             print_test(255);
+            println!("\n");
+
+            gdt_init();
+            serial_println!("[INFO] GDT loaded");
+            println!("GDT loaded")
         }
     } else {
         panic!("FRAMEBUFFER ISN'T ALIVE! HE ISN'T BREATHING!");
