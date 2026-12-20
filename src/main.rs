@@ -11,6 +11,7 @@ mod colors;
 mod font;
 mod framebuffer;
 mod gdt;
+mod helpers;
 mod idt;
 mod serial;
 mod text_driver;
@@ -18,6 +19,7 @@ mod text_driver;
 use colors::Colors;
 use framebuffer::Framebuffer;
 use gdt::init as gdt_init;
+use helpers::pretty_print;
 use idt::init as idt_init;
 use serial::init as serial_init;
 use text_driver::{get_bg, init as text_driver_init, set_bg, set_fg};
@@ -55,17 +57,6 @@ fn panic(info: &PanicInfo) -> ! {
 }
 
 // -- //
-
-fn pretty_print(text: &str, color: u32) {
-    let prev_color = get_bg();
-    set_bg(color);
-    println!("{}", text);
-    if let Some(prev_color) = prev_color {
-        set_bg(prev_color);
-    } else {
-        set_bg(Colors::BLACK)
-    }
-}
 
 fn print_test(n: u64) {
     pretty_print("  PRINT TEST  ", Colors::DARK_GRAY);
