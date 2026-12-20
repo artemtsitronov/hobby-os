@@ -13,14 +13,18 @@ mod framebuffer;
 mod gdt;
 mod helpers;
 mod idt;
+mod io;
+mod pic;
 mod serial;
 mod text_driver;
 
 use colors::Colors;
 use framebuffer::Framebuffer;
-use gdt::init as gdt_init;
 use helpers::pretty_print;
+
+use gdt::init as gdt_init;
 use idt::init as idt_init;
+use pic::init as pic_init;
 use serial::init as serial_init;
 use text_driver::{get_bg, init as text_driver_init, set_bg, set_fg};
 
@@ -115,9 +119,14 @@ pub extern "C" fn kmain() {
             idt_init();
             serial_println!("[INFO] IDT loaded");
             pretty_print("  IDT LOADED  ", Colors::DARK_GRAY);
+            pretty_print("  IDT TEST    ", Colors::DARK_GRAY);
 
-            println!("Forcing now an exception: division by zero");
-            unsafe { asm!("xor edx, edx", "mov eax, 1", "xor ecx, ecx", "div ecx") }
+            // println!("Forcing now an exception: division by zero");
+            // unsafe { asm!("xor edx, edx", "mov eax, 1", "xor ecx, ecx", "div ecx") }
+
+            pic_init();
+            serial_println!("[INFO] PIC loaded");
+            pretty_print("  PIC LOADED  ", Colors::DARK_GRAY);
         }
     } else {
         panic!("FRAMEBUFFER ISN'T ALIVE! HE ISN'T BREATHING!");
