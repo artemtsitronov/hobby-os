@@ -2,20 +2,67 @@ use core::arch::asm;
 use core::arch::global_asm;
 use core::ptr::addr_of;
 
-use crate::serial_println;
+use crate::colors::Colors;
+use crate::helpers::pretty_print;
+use crate::text_driver::WRITER;
+use crate::{println, serial_println};
+
+const NAMES: [&str; 32] = [
+    "Divide Error",
+    "Debug",
+    "NMI",
+    "Breakpoint",
+    "Overflow",
+    "Bound Range Exceeded",
+    "Invalid Opcode",
+    "Device Not Available",
+    "Double Fault",
+    "Coprocessor Segment Overrun",
+    "Invalid TSS",
+    "Segment Not Present",
+    "Stack-Segment Fault",
+    "General Protection Fault",
+    "Page Fault",
+    "Reserved",
+    "x87 Floating-Point",
+    "Alignment Check",
+    "Machine Check",
+    "SIMD Floating-Point",
+    "Virtualization",
+    "Control Protection",
+    "Reserved",
+    "Reserved",
+    "Reserved",
+    "Reserved",
+    "Reserved",
+    "Reserved",
+    "Hypervisor Injection",
+    "VMM Communication",
+    "Security Exception",
+    "Reserved",
+];
+
+// prints to both serial and screen
+macro_rules! both {
+    ($($a:tt)*) => {{
+        serial_println!($($a)*);
+        println!($($a)*);
+    }};
+}
 
 global_asm!(
     r#"
 .macro isr_no_err_stub n
 isr_stub_\n:
-    call exception_handler
-    iretq
+    push 0
+    push \n
+    jmp isr_common
 .endm
 
 .macro isr_err_stub n
 isr_stub_\n:
-    call exception_handler
-    iretq
+    push \n
+    jmp isr_common
 .endm
 
 .irp n, 0,1,2,3,4,5,6,7,9,15,16,18,19,20,21,22,23,24,25,26,27,28,29,31
@@ -24,6 +71,26 @@ isr_stub_\n:
 .irp n, 8,10,11,12,13,14,17,30
     isr_err_stub \n
 .endr
+
+isr_common:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rdi, rsp
+    cld
+    call exception_handler
 
 .pushsection .rodata
 .global isr_stub_table
@@ -35,9 +102,88 @@ isr_stub_table:
 "#
 );
 
+#[repr(C)]
+pub struct ExceptionFrame {
+    r15: u64,
+    r14: u64,
+    r13: u64,
+    r12: u64,
+    r11: u64,
+    r10: u64,
+    r9: u64,
+    r8: u64,
+    rbp: u64,
+    rdi: u64,
+    rsi: u64,
+    rdx: u64,
+    rcx: u64,
+    rbx: u64,
+    rax: u64,
+    vector: u64,
+    error_code: u64,
+    rip: u64,
+    cs: u64,
+    rflags: u64,
+    rsp: u64,
+    ss: u64,
+}
+
 #[unsafe(no_mangle)]
-pub extern "C" fn exception_handler() -> ! {
-    serial_println!("EXCEPTION caught");
+pub extern "C" fn exception_handler(frame: &ExceptionFrame) -> ! {
+    // If the fault happened in the middle of a print, the screen lock
+    // would still be held and println! would deadlock.
+    unsafe { WRITER.force_unlock() };
+
+    let name = NAMES.get(frame.vector as usize).unwrap_or(&"Unknown");
+
+    both!("");
+    serial_println!("!!! EXCEPTION {}: {} !!!", frame.vector, name);
+    pretty_print("!  EXCEPTION  ", Colors::RED);
+    println!("{}: {}", frame.vector, name);
+    both!("error code: {:#x}", frame.error_code);
+    both!(
+        "RIP={:#018x}  CS={:#06x}  RFLAGS={:#018x}",
+        frame.rip,
+        frame.cs,
+        frame.rflags
+    );
+    both!("RSP={:#018x}  SS={:#06x}", frame.rsp, frame.ss);
+    both!("RAX={:#018x}  RBX={:#018x}", frame.rax, frame.rbx);
+    both!("RCX={:#018x}  RDX={:#018x}", frame.rcx, frame.rdx);
+    both!("RSI={:#018x}  RDI={:#018x}", frame.rsi, frame.rdi);
+    both!("RBP={:#018x}  R8 ={:#018x}", frame.rbp, frame.r8);
+    both!("R9 ={:#018x}  R10={:#018x}", frame.r9, frame.r10);
+    both!("R11={:#018x}  R12={:#018x}", frame.r11, frame.r12);
+    both!("R13={:#018x}  R14={:#018x}", frame.r13, frame.r14);
+    both!("R15={:#018x}", frame.r15);
+
+    if frame.vector == 14 {
+        let cr2: u64;
+        unsafe { asm!("mov {}, cr2", out(reg) cr2) };
+        let e = frame.error_code;
+        both!("fault address (CR2): {:#018x}", cr2);
+        both!(
+            "cause: {}, {}, {}{}{}",
+            if e & 1 == 0 {
+                "page not present"
+            } else {
+                "protection violation"
+            },
+            if e & 2 != 0 { "write" } else { "read" },
+            if e & 4 != 0 {
+                "user mode"
+            } else {
+                "kernel mode"
+            },
+            if e & 8 != 0 { ", reserved bit set" } else { "" },
+            if e & 16 != 0 {
+                ", instruction fetch"
+            } else {
+                ""
+            },
+        );
+    }
+
     loop {
         unsafe { asm!("cli", "hlt") }
     }
