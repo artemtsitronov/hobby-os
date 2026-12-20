@@ -17,6 +17,7 @@ mod io;
 mod keyboard;
 mod pic;
 mod serial;
+mod shell;
 mod text_driver;
 
 use colors::Colors;
@@ -25,11 +26,11 @@ use helpers::pretty_print;
 
 use gdt::init as gdt_init;
 use idt::init as idt_init;
-use pic::init as pic_init;
+use pic::{init as pic_init, unmask};
 use serial::init as serial_init;
 use text_driver::{init as text_driver_init, set_bg, set_fg};
 
-use crate::{idt::ticks, pic::unmask};
+use crate::shell::Shell;
 
 // - SO, limine searches for these statics,
 // and they all have #[used] so that the compiler doesn't
@@ -131,6 +132,7 @@ pub extern "C" fn kmain() {
             pic_init();
             serial_println!("[INFO] PIC loaded");
             pretty_print("  PIC LOADED  ", Colors::DARK_GRAY);
+            println!();
 
             unmask(0); // timer
             unmask(1); // keyboard
@@ -140,9 +142,12 @@ pub extern "C" fn kmain() {
         panic!("FRAMEBUFFER ISN'T ALIVE! HE ISN'T BREATHING!");
     }
 
+    let mut sh = Shell::new();
+    sh.start();
     loop {
         if let Some(c) = keyboard::poll() {
-            print!("{}", c);
+            sh.on_char(c);
         }
+        unsafe { asm!("hlt") }
     }
 }

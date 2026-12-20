@@ -32,6 +32,12 @@ pub fn set_fg(fg: u32) {
     }
 }
 
+pub fn clear_screen() {
+    if let Some(d) = WRITER.lock().as_mut() {
+        d.clear();
+    }
+}
+
 pub fn _print(args: Arguments) {
     if let Some(text_driver) = WRITER.lock().as_mut() {
         let _ = text_driver.write_fmt(args);
