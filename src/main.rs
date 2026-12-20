@@ -14,6 +14,7 @@ mod gdt;
 mod helpers;
 mod idt;
 mod io;
+mod keyboard;
 mod pic;
 mod serial;
 mod text_driver;
@@ -26,7 +27,7 @@ use gdt::init as gdt_init;
 use idt::init as idt_init;
 use pic::init as pic_init;
 use serial::init as serial_init;
-use text_driver::{get_bg, init as text_driver_init, set_bg, set_fg};
+use text_driver::{init as text_driver_init, set_bg, set_fg};
 
 use crate::{idt::ticks, pic::unmask};
 
@@ -131,20 +132,17 @@ pub extern "C" fn kmain() {
             serial_println!("[INFO] PIC loaded");
             pretty_print("  PIC LOADED  ", Colors::DARK_GRAY);
 
-            unmask(0);
+            unmask(0); // timer
+            unmask(1); // keyboard
             unsafe { asm!("sti") }
         }
     } else {
         panic!("FRAMEBUFFER ISN'T ALIVE! HE ISN'T BREATHING!");
     }
 
-    let mut last = 0;
     loop {
-        let t = ticks();
-        if t != last {
-            last = t;
-            println!("ticks: {}", t);
+        if let Some(c) = keyboard::poll() {
+            print!("{}", c);
         }
-        unsafe { asm!("hlt") }
     }
 }
